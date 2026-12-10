@@ -12,7 +12,7 @@ buildGoModule {
 
   inherit (sources) src;
 
-  vendorHash = "sha256-LYzCWLKGElGYiPm8U2hKdJfv3Q4tXrwXr6I+8dlIoMc=";
+  vendorHash = (import ../../_sources/vendor-hashes.nix).xgen;
 
   ldflags = [ "-s" "-w" ];
 

@@ -111,6 +111,37 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Update ${{ matrix.package.name }} vendorHash
+        if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
+        run: |
+          FILE="_sources/vendor-hashes.nix"
+          ENTRY_PATTERN="(^ *${{ matrix.package.name }} = \")[^\"]*(\")"
+          PLACEHOLDER="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+          if ! grep -q -E "$ENTRY_PATTERN" "$FILE"; then
+            echo "${{ matrix.package.name }} has no entry in $FILE"
+            exit 0
+          fi
+
+          # Build with a placeholder hash so nix reports the hash of the updated dependencies
+          sed -i -E "s|$ENTRY_PATTERN|\1${PLACEHOLDER}\2|" "$FILE"
+          if nix build .#${{ matrix.package.attr }} --no-link --print-build-logs > "$RUNNER_TEMP/vendor-hash-build.log" 2>&1; then
+            echo "Build succeeded with the placeholder vendorHash"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/vendor-hash-build.log"
+
+          NEW_HASH=$(sed -n -E 's|^ *got: +(sha256-[A-Za-z0-9+/=]+) *$|\1|p' "$RUNNER_TEMP/vendor-hash-build.log" | head -n 1)
+          if [ -z "$NEW_HASH" ]; then
+            # No hash mismatch reported: the build fails for another reason, which the test build reports
+            echo "No vendor hash reported for ${{ matrix.package.name }}, keeping the previous vendorHash"
+            git restore "$FILE"
+            exit 0
+          fi
+
+          sed -i -E "s|$ENTRY_PATTERN|\1${NEW_HASH}\2|" "$FILE"
+          echo "vendorHash of ${{ matrix.package.name }}: $NEW_HASH"
+
       - name: Test build
         if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
         id: test_build
