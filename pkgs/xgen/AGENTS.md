@@ -24,7 +24,7 @@ Nix package definition for `xgen`, a Go code generation tool, built via `buildGo
 | `pname` | `xgen` |
 | `version` | `0-unstable-<commit date>` |
 | `rev`, `hash` | `_sources/generated.nix` (entry `xgen`, defined in `nvfetcher.toml`) |
-| `vendorHash` | `_sources/vendor-hashes.nix` (attribute `xgen`), written by `auto-update-packages.yml` |
+| `vendorHash` | `sha256-LYzCWLKGElGYiPm8U2hKdJfv3Q4tXrwXr6I+8dlIoMc=`, rewritten by `auto-update-packages.yml` |
 | `ldflags` | `["-s" "-w"]` |
 
 ## File Relationships

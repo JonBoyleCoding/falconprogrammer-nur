@@ -23,7 +23,7 @@ cron / workflow_dispatch
 auto-update-packages (matrix: name + attr per package)
   ├─ nvfetcher --filter ^<name>(-.+)?$ (nvfetcher.toml) → rewrites _sources/generated.{nix,json}
   ├─ git diff on _sources → update_available
-  ├─ entry in _sources/vendor-hashes.nix → build with placeholder vendorHash, write the reported hash
+  ├─ pkgs/<name>/default.nix sets vendorHash → nix-update --no-src rewrites it
   ├─ nix build .#<attr> → build_success
   ├─ build_success → git commit + push to default branch (no PR)
   ├─ build failed → peter-evans/create-pull-request → draft PR
@@ -71,7 +71,7 @@ build.yml (matrix: 4 nixpkgs channels)
 | `timew-sync-client` | `timew-sync-client` | `src.git` `timewarrior-synchronize/timew-sync-client`, branch `main` | `fetch.github` |
 | `xgen` | `xgen` | `src.git` `xuri/xgen`, branch `master` | `fetch.github` |
 
-A package with an attribute of its name in `_sources/vendor-hashes.nix` (`xgen`) has its `vendorHash` recomputed after each source update. The step builds with a placeholder hash in that attribute, takes the `got:` hash from the mismatch error and writes it back. When the build reports no hash mismatch, the file keeps its previous hash and the test build reports the failure.
+A package whose `pkgs/<name>/default.nix` sets `vendorHash` (`xgen`) has it recomputed after each source update by `nix-update --flake --version=skip --no-src <attr>`, which rewrites the hash in that file. nvfetcher deletes every other file in `_sources/`, so no hash lives there. When `nix-update` fails, the step emits a warning and the test build reports the failure.
 
 Each matrix `name` needs a table of the same name in `nvfetcher.toml`. The `--filter` regex `^<name>(-.+)?$` also updates tables named `<name>-<suffix>`, so `alvr` updates `alvr-source` in the same run.
 

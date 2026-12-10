@@ -114,33 +114,15 @@ jobs:
       - name: Update ${{ matrix.package.name }} vendorHash
         if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
         run: |
-          FILE="_sources/vendor-hashes.nix"
-          ENTRY_PATTERN="(^ *${{ matrix.package.name }} = \")[^\"]*(\")"
-          PLACEHOLDER="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-
-          if ! grep -q -E "$ENTRY_PATTERN" "$FILE"; then
-            echo "${{ matrix.package.name }} has no entry in $FILE"
+          if ! grep -q "vendorHash" "pkgs/${{ matrix.package.name }}/default.nix"; then
+            echo "${{ matrix.package.name }} has no vendorHash"
             exit 0
           fi
 
-          # Build with a placeholder hash so nix reports the hash of the updated dependencies
-          sed -i -E "s|$ENTRY_PATTERN|\1${PLACEHOLDER}\2|" "$FILE"
-          if nix build .#${{ matrix.package.attr }} --no-link --print-build-logs > "$RUNNER_TEMP/vendor-hash-build.log" 2>&1; then
-            echo "Build succeeded with the placeholder vendorHash"
-            exit 1
+          # The test build reports a package that still fails to build after this step
+          if ! nix shell nixpkgs#nix-update --command nix-update --flake --version=skip --no-src ${{ matrix.package.attr }}; then
+            echo "::warning::nix-update could not recompute the vendorHash of ${{ matrix.package.name }}"
           fi
-          cat "$RUNNER_TEMP/vendor-hash-build.log"
-
-          NEW_HASH=$(sed -n -E 's|^ *got: +(sha256-[A-Za-z0-9+/=]+) *$|\1|p' "$RUNNER_TEMP/vendor-hash-build.log" | head -n 1)
-          if [ -z "$NEW_HASH" ]; then
-            # No hash mismatch reported: the build fails for another reason, which the test build reports
-            echo "No vendor hash reported for ${{ matrix.package.name }}, keeping the previous vendorHash"
-            git restore "$FILE"
-            exit 0
-          fi
-
-          sed -i -E "s|$ENTRY_PATTERN|\1${NEW_HASH}\2|" "$FILE"
-          echo "vendorHash of ${{ matrix.package.name }}: $NEW_HASH"
 
       - name: Test build
         if: steps.should_run.outputs.run == 'true' && steps.update_sources.outputs.update_available == 'true'
